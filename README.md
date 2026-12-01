@@ -26,6 +26,19 @@ powershell -NoProfile -File C:\Base\Claude\speak-clipboard\install.ps1
 This adds **Speak Clipboard** to the Start menu and starts it. Add `-Startup` to also start it with
 Windows (or tick *Start with Windows* in the window). After a Speech Studio update, run it again.
 
+**Without the installed Speech Studio** (for example a PC that runs it from source), name any
+Python that has `kokoro_onnx`, `sounddevice`, `numpy`, `customtkinter` and `pywin32`, and the
+folder that holds `kokoro-v1.0.onnx` and `voices-v1.0.bin`:
+
+```powershell
+powershell -NoProfile -File install.ps1 -Python C:\Steveabase\projects\voice-claude\.venv-media\Scripts\python.exe `
+    -KokoroDir C:\Steveabase\projects\tts\voices\kokoro-v1.0
+```
+
+The Python is recorded in `%LOCALAPPDATA%\speak-clipboard\runtime.json` for `speak.ps1` and later
+installs, and the Kokoro folder in the settings. `SPEAK_CLIPBOARD_PYTHON` overrides the recorded
+Python. To go back to Speech Studio's Python, delete `runtime.json` and run `install.ps1` again.
+
 ## Use
 
 - Copy text, then press **Ctrl+Alt+C**. Press it again to stop. Markdown is cleaned up for
@@ -72,6 +85,7 @@ delete `%LOCALAPPDATA%\speak-clipboard` (settings, log and icon). The code folde
 | `speak_core.py` | Markdown cleanup, settings, voice names and colours, and the `Speaker`. Kokoro synthesizes sentence by sentence on one thread while the previous sentence plays on another; stop takes effect within 0.1 s. Windows SAPI is the fallback. |
 | `voice_app.pyw` | The window (customtkinter) and the global hotkey (`RegisterHotKey` on its own message loop). It keeps the Kokoro model loaded, so sound starts about a second after the key. |
 | `speak.py`, `speak.ps1` | Command line. A cold start takes about 3.5 s to the first sound (model load). One utterance at a time, through `%TEMP%\speak-clipboard.pid`. |
+| `find_python.ps1` | Picks the Python for `install.ps1` and `speak.ps1`: `-Python`, then `SPEAK_CLIPBOARD_PYTHON`, then the one recorded in `runtime.json`, then Speech Studio's active release. |
 | `install.ps1`, `uninstall.ps1` | Shortcuts only, per user. The app makes them itself (`voice_app.pyw --install-shortcuts`), so they carry its AppUserModelID `SpeakClipboard.App`; with that, the taskbar shows "Speak Clipboard" and its icon instead of Python's. |
 | `make_icon.py`, `assets/` | Draws the icon (a graphite clipboard with level bars in Aurora's gold): each size from 16 to 256 px separately, the small ones with bars on whole pixels. Run it again after changing the design. |
 | `tests/test_core.py` | Unit tests: `python -I -m unittest discover -s tests` (Speech Studio's Python). |
