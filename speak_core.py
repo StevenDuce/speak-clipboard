@@ -10,11 +10,13 @@ Used by:
 """
 from __future__ import annotations
 
+import gc
 import json
 import os
 import queue
 import re
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -35,6 +37,7 @@ DEFAULTS = {
     "hotkey": "C",           # Ctrl+Alt+<letter or digit>
     "kokoro_model": "",      # empty = Speech Studio's resources\voices\kokoro-v1.0
     "kokoro_voices": "",
+    "idle_unload_s": 180,    # seconds after speaking before releasing Kokoro RAM (0 = keep loaded)
 }
 
 # Speech Studio's names for its nine favourite Kokoro voices.
@@ -127,6 +130,7 @@ def normalize(cfg: dict) -> dict:
     out["blend"] = min(1.0, max(0.0, float(out["blend"])))
     hotkey = str(out["hotkey"]).upper()[:1]
     out["hotkey"] = hotkey if hotkey.isalnum() else "C"
+    out["idle_unload_s"] = max(0, int(float(out.get("idle_unload_s", 180) or 0)))
     return out
 
 
@@ -218,6 +222,7 @@ class Speaker:
     on_level: callable = lambda level: None  # loudness (RMS) of each 0.1 s of Kokoro audio played
     _kokoro: object = None
     _kokoro_key: tuple = ()
+    _last_used: float = 0.0
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _stop: threading.Event = field(default_factory=threading.Event)
     _thread: threading.Thread | None = None
@@ -235,7 +240,33 @@ class Speaker:
                 from kokoro_onnx import Kokoro
                 self._kokoro = Kokoro(str(model), str(voices))
                 self._kokoro_key = key
+            self._last_used = time.monotonic()
         return self._kokoro
+
+    def unload_kokoro(self) -> bool:
+        """Release cached Kokoro ONNX weights from RAM when idle."""
+        with self._lock:
+            if self.is_speaking or self._kokoro is None:
+                return False
+            self._kokoro = None
+            self._kokoro_key = ()
+        gc.collect()
+        return True
+
+    def unload_if_idle(self, idle_s: float, *, now: float | None = None) -> bool:
+        """Unload cached Kokoro model if idle for at least idle_s seconds."""
+        if idle_s <= 0 or self.is_speaking:
+            return False
+        cur = time.monotonic() if now is None else float(now)
+        with self._lock:
+            if self._kokoro is None or self._last_used <= 0:
+                return False
+            if (cur - self._last_used) < idle_s:
+                return False
+            self._kokoro = None
+            self._kokoro_key = ()
+        gc.collect()
+        return True
 
     def kokoro_voices(self, cfg: dict) -> list[str]:
         return sorted(v for v in self.kokoro(cfg).get_voices() if v[:1] in ACCENT)
@@ -291,8 +322,10 @@ class Speaker:
                     self._run_kokoro(kokoro, text, cfg, stop)
             else:
                 self._run_sapi(text, cfg, stop)
+            self._last_used = time.monotonic()
             self.on_state("stopped" if stop.is_set() else "done", "")
         except Exception as exc:  # noqa: BLE001
+            self._last_used = time.monotonic()
             self.on_state("error", f"Speaking failed: {exc}")
 
     def _run_kokoro(self, kokoro, text: str, cfg: dict, stop: threading.Event) -> None:

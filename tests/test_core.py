@@ -61,6 +61,17 @@ class Settings(unittest.TestCase):
         self.assertEqual(core.describe_voice("bm_lewis"), "bm_lewis - British male")
         self.assertEqual(core.lang_for("bf_emma"), "en-gb")
 
+    def test_speaker_idle_unload_releases_model_after_timeout(self):
+        sp = core.Speaker()
+        sp._kokoro = object()
+        sp._kokoro_key = ("m", "v")
+        sp._last_used = 100.0
+        self.assertFalse(sp.unload_if_idle(180, now=200.0))
+        self.assertIsNotNone(sp._kokoro)
+        self.assertTrue(sp.unload_if_idle(180, now=280.1))
+        self.assertIsNone(sp._kokoro)
+        self.assertFalse(sp.unload_if_idle(180, now=500.0))
+
 
 if __name__ == "__main__":
     unittest.main()
