@@ -132,6 +132,7 @@ class LevelStrip:
         self.color = core.voice_color("af_heart")
         self.animate = animations_enabled()
         self.last_real = 0.0
+        self._at_rest = True
         self.draw()
 
     def _resized(self, event) -> None:
@@ -141,17 +142,24 @@ class LevelStrip:
     def push(self, level: float) -> None:
         self.levels.append(min(1.0, (level / 0.22) ** 0.6))
         self.last_real = time.monotonic()
+        self._at_rest = False
 
     def tick(self, speaking: bool) -> None:
-        if speaking and time.monotonic() - self.last_real > 0.4:
-            # No level data (Windows voice, or still synthesizing the first words): a gentle pulse.
-            self.levels.append(0.15 + 0.25 * random.random() if self.animate else 0.3)
-        elif not speaking:
+        if not speaking and self._at_rest:
+            return
+        if speaking:
+            self._at_rest = False
+            if time.monotonic() - self.last_real > 0.4:
+                # No level data (Windows voice, or still synthesizing the first words): a gentle pulse.
+                self.levels.append(0.15 + 0.25 * random.random() if self.animate else 0.3)
+        else:
             # Settle back to rest after speaking: the one movement that is not live audio.
             self.levels.append(0.0)
             if not self.animate:
                 self.levels.extend([0.0] * BARS)
         self.draw()
+        if not speaking and all(level <= 0.02 for level in self.levels):
+            self._at_rest = True
 
     def draw(self) -> None:
         c = self.canvas
@@ -181,9 +189,9 @@ class App:
         self._refresh()
         self.hotkeys = HotkeyThread(self.cfg["hotkey"], self.events)
         self.hotkeys.start()
-        threading.Thread(target=self._warm_up, daemon=True).start()
+        self.status.configure(text=self._ready_text())
         root.protocol("WM_DELETE_WINDOW", root.iconify)
-        root.after(50, self._poll)
+        root.after(100, self._poll)
         if minimized:
             root.after(100, root.iconify)
 
@@ -492,8 +500,12 @@ class App:
                         log.warning(detail)
         except queue.Empty:
             pass
-        self.strip.tick(self.speaker.is_speaking)
-        self.root.after(60, self._poll)
+        speaking = self.speaker.is_speaking
+        self.strip.tick(speaking)
+        if not speaking:
+            self.speaker.unload_if_idle(self.cfg.get("idle_unload_s", 180))
+        interval = 60 if (speaking or not self.strip._at_rest) else 200
+        self.root.after(interval, self._poll)
 
 
 def make_icon() -> Path | None:
