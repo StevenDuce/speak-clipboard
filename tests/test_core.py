@@ -47,12 +47,12 @@ class Pieces(unittest.TestCase):
         self.assertEqual(" ".join(parts), text)
 
     def test_room_for_long_reply_and_overflow(self):
-        sample = "lantern " * 10239 + "harbors."
-        self.assertEqual(core.PIECE_CHARS, 81920)
+        sample = "lantern " * 1649 + "harbors."
+        self.assertEqual(core.PIECE_CHARS, 13200)
         self.assertEqual(len(sample), core.PIECE_CHARS)
         self.assertEqual(core.pieces(sample), [sample])
         self.assertEqual(core.pieces(sample + " Last line."), [sample, "Last line."])
-        self.assertEqual(core.pieces("A" * 81921), ["A" * 81920, "A"])
+        self.assertEqual(core.pieces("A" * 13201), ["A" * 13200, "A"])
 
     def test_long_passage_and_final_words(self):
         sentence = " ".join(f"lantern{i}" for i in range(8000)) + " harbor clear."
@@ -77,7 +77,7 @@ class WindowsVoice(unittest.TestCase):
         client = Mock()
         client.Dispatch.return_value = voice
         modules = {"pythoncom": Mock(), "win32com": Mock(client=client), "win32com.client": client}
-        passage = "lantern " * 10239 + "harbors."
+        passage = "lantern " * 1649 + "harbors."
         text = passage + " Last line."
         with patch.dict(sys.modules, modules):
             voice.WaitUntilDone.return_value = True

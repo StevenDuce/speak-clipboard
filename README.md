@@ -1,6 +1,6 @@
 # Speak Clipboard
 
-Long readings continue across as many passages as needed. Both Kokoro and Windows voices accept passages of up to 81,920 characters, enough for a typical 10,240-token English reply with room to spare. Kokoro starts with a short opening and reads the rest in parts of up to 220 characters.
+Long readings continue across as many passages as needed. Both Kokoro and Windows voices accept passages of up to 13,200 characters, slightly larger than a 13,000-character Voice Partner reply. This targets under 15 minutes per passage at ordinary speed. Voices, pauses and speed settings affect playback time. Kokoro starts with a short opening and reads the rest in parts of up to 220 characters.
 
 Hear any copied text in a natural local voice. Copy it (for example with the Copy button under a
 Claude response), press **Ctrl+Alt+C**, and it is read aloud. Press Ctrl+Alt+C again to stop.

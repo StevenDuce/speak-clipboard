@@ -189,7 +189,7 @@ def clean_for_speech(text: str) -> str:
 
 
 FIRST_CHARS = 60
-PIECE_CHARS = 81_920  # 8 chars per token of a 10,240-token reply, with overflow to later passages
+PIECE_CHARS = 13_200  # about 13 minutes at the measured pace, slightly longer than a chat reply
 KOKORO_CHARS = 220  # keep individual calls within the model's phoneme budget
 
 
