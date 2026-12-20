@@ -44,6 +44,24 @@ class Pieces(unittest.TestCase):
         self.assertEqual(" ".join(parts), text)
 
 
+    def test_long_passage_and_final_words(self):
+        sentence = " ".join(f"lantern{i}" for i in range(8000)) + " harbor clear."
+        parts = core.pieces(sentence)
+        self.assertEqual(core.PIECE_CHARS, 2200)
+        self.assertLessEqual(len(parts[0]), core.FIRST_CHARS)
+        self.assertTrue(any(len(p) > 2100 for p in parts))
+        self.assertTrue(all(len(p) <= 2200 for p in parts))
+        spoken = list(core.synthesis_parts(sentence))
+        self.assertTrue(all(0 < len(p) <= 220 for p in spoken))
+        self.assertEqual(" ".join(spoken), sentence)
+
+    def test_unbroken_text_and_paragraphs(self):
+        text = ("夜" * 6000) + "\nThe last bell rang.\n" + "R" * 5000
+        spoken = list(core.synthesis_parts(text))
+        self.assertTrue(all(0 < len(p) <= 220 for p in spoken))
+        self.assertEqual("".join(spoken).replace(" ", ""), "".join(text.split()))
+
+
 class Settings(unittest.TestCase):
     def test_round_trip_and_limits(self):
         with tempfile.TemporaryDirectory() as tmp:

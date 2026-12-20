@@ -1,5 +1,7 @@
 # Speak Clipboard
 
+Long readings continue across as many passages as needed. After a short opening, the reader groups up to 2,200 characters per passage. It sends smaller parts of up to 220 characters to Kokoro so a long sentence can continue safely across voice calls.
+
 Hear any copied text in a natural local voice. Copy it (for example with the Copy button under a
 Claude response), press **Ctrl+Alt+C**, and it is read aloud. Press Ctrl+Alt+C again to stop.
 

@@ -16,6 +16,7 @@ import os
 import queue
 import re
 import threading
+import textwrap
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -187,25 +188,44 @@ def clean_for_speech(text: str) -> str:
     return s.strip()
 
 
-FIRST_CHARS = 60   # the first piece stays short so sound starts quickly
-PIECE_CHARS = 220  # later pieces are longer: fewer joins, still a steady pipeline
+FIRST_CHARS = 60
+PIECE_CHARS = 2_200  # clipboard passage, not a cap on the document
+KOKORO_CHARS = 220  # keep individual calls within the model's phoneme budget
 
 
-def pieces(text: str) -> list[str]:
-    """Split into sentences, then merge short ones (first piece short, rest up to PIECE_CHARS)."""
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?;:])\s+|\n+", text) if s.strip()]
+def pieces(text: str, *, limit: int = PIECE_CHARS, first: int = FIRST_CHARS) -> list[str]:
+    """Group sentences and split overlong ones without discarding their tails."""
     out: list[str] = []
     buf = ""
-    for s in sentences:
-        limit = PIECE_CHARS if out else FIRST_CHARS
-        if buf and len(buf) + 1 + len(s) > limit:
+    for sentence in re.split(r"(?<=[.!?;:])\s+|\n+", text):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        size = limit if out else first
+        if buf and len(buf) + 1 + len(sentence) > size:
             out.append(buf)
-            buf = s
+            buf = ""
+            size = limit
+        if len(sentence) > size:
+            if not out:
+                cut = sentence.rfind(" ", 0, first + 1)
+                if cut > 0:
+                    out.append(sentence[:cut])
+                    sentence = sentence[cut:].lstrip()
+            parts = textwrap.wrap(sentence, width=limit, break_on_hyphens=False)
+            out.extend(parts[:-1])
+            buf = parts[-1] if parts else ""
         else:
-            buf = f"{buf} {s}".strip()
+            buf = f"{buf} {sentence}".strip()
     if buf:
         out.append(buf)
     return out
+
+
+def synthesis_parts(text: str):
+    """Read every passage with bounded, low-latency Kokoro calls."""
+    for passage in pieces(text):
+        yield from pieces(passage, limit=KOKORO_CHARS, first=KOKORO_CHARS)
 
 
 # --- Speaker ----------------------------------------------------------------------
@@ -337,17 +357,26 @@ class Speaker:
         ready: queue.Queue = queue.Queue(maxsize=3)
         failure: list[Exception] = []
 
+        def enqueue(item):
+            # A stopped long reading may leave a full queue with no consumer.
+            while not stop.is_set():
+                try:
+                    ready.put(item, timeout=0.1)
+                    return
+                except queue.Full:
+                    continue
+
         def produce():
             try:
-                for part in pieces(text):
+                for part in synthesis_parts(text):
                     if stop.is_set():
                         break
                     samples, rate = kokoro.create(part, voice=style, speed=cfg["speed"], lang=lang)
-                    ready.put((np.asarray(samples, dtype=np.float32) * cfg["volume"], rate))
+                    enqueue((np.asarray(samples, dtype=np.float32) * cfg["volume"], rate))
             except Exception as exc:  # noqa: BLE001
                 failure.append(exc)
             finally:
-                ready.put(None)
+                enqueue(None)
 
         threading.Thread(target=produce, daemon=True).start()
         self.on_state("speaking", "")
@@ -373,6 +402,9 @@ class Speaker:
                     stream.write(chunk.reshape(-1, 1))
             if stream is not None and not stop.is_set():
                 stream.write(np.zeros((int(stream.samplerate * 0.2), 1), dtype=np.float32))
+        except Exception:
+            stop.set()
+            raise
         finally:
             if stream is not None:
                 (stream.abort if stop.is_set() else stream.stop)()
