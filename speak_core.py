@@ -189,12 +189,13 @@ def clean_for_speech(text: str) -> str:
 
 
 FIRST_CHARS = 60
-PIECE_CHARS = 2_200  # clipboard passage, not a cap on the document
+PIECE_CHARS = 81_920  # 8 chars per token of a 10,240-token reply, with overflow to later passages
 KOKORO_CHARS = 220  # keep individual calls within the model's phoneme budget
 
 
-def pieces(text: str, *, limit: int = PIECE_CHARS, first: int = FIRST_CHARS) -> list[str]:
+def pieces(text: str, *, limit: int = PIECE_CHARS, first: int | None = None) -> list[str]:
     """Group sentences and split overlong ones without discarding their tails."""
+    first = limit if first is None else min(first, limit)
     out: list[str] = []
     buf = ""
     for sentence in re.split(r"(?<=[.!?;:])\s+|\n+", text):
@@ -224,8 +225,9 @@ def pieces(text: str, *, limit: int = PIECE_CHARS, first: int = FIRST_CHARS) -> 
 
 def synthesis_parts(text: str):
     """Read every passage with bounded, low-latency Kokoro calls."""
-    for passage in pieces(text):
-        yield from pieces(passage, limit=KOKORO_CHARS, first=KOKORO_CHARS)
+    for index, passage in enumerate(pieces(text)):
+        first = FIRST_CHARS if index == 0 else KOKORO_CHARS
+        yield from pieces(passage, limit=KOKORO_CHARS, first=first)
 
 
 # --- Speaker ----------------------------------------------------------------------

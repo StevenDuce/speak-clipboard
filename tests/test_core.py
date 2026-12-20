@@ -38,19 +38,26 @@ class CleanForSpeech(unittest.TestCase):
 class Pieces(unittest.TestCase):
     def test_first_piece_is_short_then_longer(self):
         text = " ".join(f"Sentence number {i} is here." for i in range(20))
-        parts = core.pieces(text)
+        self.assertEqual(core.pieces(text), [text])
+        parts = list(core.synthesis_parts(text))
         self.assertLessEqual(len(parts[0]), core.FIRST_CHARS)
-        self.assertTrue(all(len(p) <= core.PIECE_CHARS for p in parts))
+        self.assertTrue(all(len(p) <= core.KOKORO_CHARS for p in parts))
         self.assertEqual(" ".join(parts), text)
 
+    def test_room_for_long_reply_and_overflow(self):
+        sample = "lantern " * 10239 + "harbors."
+        self.assertEqual(core.PIECE_CHARS, 81920)
+        self.assertEqual(len(sample), core.PIECE_CHARS)
+        self.assertEqual(core.pieces(sample), [sample])
+        self.assertEqual(core.pieces(sample + " Last line."), [sample, "Last line."])
+        self.assertEqual(core.pieces("A" * 81921), ["A" * 81920, "A"])
 
     def test_long_passage_and_final_words(self):
         sentence = " ".join(f"lantern{i}" for i in range(8000)) + " harbor clear."
         parts = core.pieces(sentence)
-        self.assertEqual(core.PIECE_CHARS, 2200)
-        self.assertLessEqual(len(parts[0]), core.FIRST_CHARS)
-        self.assertTrue(any(len(p) > 2100 for p in parts))
-        self.assertTrue(all(len(p) <= 2200 for p in parts))
+        self.assertGreater(len(parts), 1)
+        self.assertTrue(all(len(p) <= core.PIECE_CHARS for p in parts))
+        self.assertEqual(" ".join(parts), sentence)
         spoken = list(core.synthesis_parts(sentence))
         self.assertTrue(all(0 < len(p) <= 220 for p in spoken))
         self.assertEqual(" ".join(spoken), sentence)
