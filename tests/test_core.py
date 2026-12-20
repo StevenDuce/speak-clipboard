@@ -2,6 +2,8 @@
 import sys
 import tempfile
 import unittest
+from threading import Event
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -67,6 +69,27 @@ class Pieces(unittest.TestCase):
         spoken = list(core.synthesis_parts(text))
         self.assertTrue(all(0 < len(p) <= 220 for p in spoken))
         self.assertEqual("".join(spoken).replace(" ", ""), "".join(text.split()))
+
+
+class WindowsVoice(unittest.TestCase):
+    def test_windows_passages_and_stop(self):
+        voice = Mock()
+        client = Mock()
+        client.Dispatch.return_value = voice
+        modules = {"pythoncom": Mock(), "win32com": Mock(client=client), "win32com.client": client}
+        passage = "lantern " * 10239 + "harbors."
+        text = passage + " Last line."
+        with patch.dict(sys.modules, modules):
+            voice.WaitUntilDone.return_value = True
+            core.Speaker()._run_sapi(text, core.DEFAULTS, Event())
+            calls = [call.args for call in voice.Speak.call_args_list]
+            self.assertEqual(calls, [(passage, 1), ("Last line.", 1)])
+            voice.Speak.reset_mock()
+            stop = Event()
+            voice.WaitUntilDone.side_effect = lambda ms: stop.set()
+            core.Speaker()._run_sapi(text, core.DEFAULTS, stop)
+            calls = [call.args for call in voice.Speak.call_args_list]
+            self.assertEqual(calls, [(passage, 1), ("", 3)])
 
 
 class Settings(unittest.TestCase):

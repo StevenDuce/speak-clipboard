@@ -430,11 +430,14 @@ class Speaker:
             voice.Rate = max(-10, min(10, round((cfg["speed"] - 1.0) * 10)))
             voice.Volume = round(cfg["volume"] * 100)
             self.on_state("speaking", "")
-            voice.Speak(text, 1)  # SVSFlagsAsync
-            while not voice.WaitUntilDone(100):
+            for passage in pieces(text):
                 if stop.is_set():
-                    voice.Speak("", 3)  # async + purge: stops at once
-                    break
+                    return
+                voice.Speak(passage, 1)  # SVSFlagsAsync
+                while not voice.WaitUntilDone(100):
+                    if stop.is_set():
+                        voice.Speak("", 3)  # async + purge: stops at once
+                        return
         finally:
             pythoncom.CoUninitialize()
 
