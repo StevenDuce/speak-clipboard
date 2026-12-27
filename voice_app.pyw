@@ -7,7 +7,7 @@ The window picks the voice (Kokoro neural voices from Speech Studio, or a Window
 voice), mixes two voices, and sets speed and volume. Changes are saved at once to
 %LOCALAPPDATA%\\speak-clipboard\\config.json, which speak.py uses too.
 
-Closing the window keeps the app (and the hotkey) running, minimized. Quit ends it.
+Minimizing the window keeps the app (and the hotkey) running. Closing it, or Quit, ends the app.
 Run with Speech Studio's pythonw.exe; install.ps1 makes the shortcuts.
   voice_app.pyw [--minimized]
 """
@@ -190,7 +190,7 @@ class App:
         self.hotkeys = HotkeyThread(self.cfg["hotkey"], self.events)
         self.hotkeys.start()
         self.status.configure(text=self._ready_text())
-        root.protocol("WM_DELETE_WINDOW", root.iconify)
+        root.protocol("WM_DELETE_WINDOW", self.quit)
         root.after(100, self._poll)
         if minimized:
             root.after(100, root.iconify)
