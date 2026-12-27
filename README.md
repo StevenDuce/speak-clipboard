@@ -53,8 +53,8 @@ Python. To go back to Speech Studio's Python, delete `runtime.json` and run `ins
   ReadAloud already uses Ctrl+Alt+R, S, D, T and the arrow keys.
 - **Use a Windows voice instead** switches to Microsoft David or Zira. The app does this
   automatically if Kokoro cannot load.
-- Closing the window keeps the app running in the taskbar, so the hotkey keeps working.
-  **Quit** ends the app.
+- Minimize the window to keep the hotkey working in the background. Closing the window (**X**) or
+  **Quit** ends the app and the hotkey.
 - **If Ctrl+Alt+C does nothing, the app is not running** (for example after a restart with
   *Start with Windows* off). Start **Speak Clipboard** from the Start menu.
 
